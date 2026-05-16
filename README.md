@@ -189,6 +189,4 @@ Secrets (Meta token, Google credentials, DB passwords) are stored in **AWS Secre
 
 ---
 
-## License
 
-MIT
