@@ -1,0 +1,116 @@
+version: 2
+
+sources:
+  - name: ga4_brand_a
+    description: "Native GA4 BigQuery export for Brand A"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: analytics_brand_a
+    loaded_at_field: event_timestamp
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 36, period: hour }
+    tables:
+      - name: events
+        identifier: "events_*"
+        description: "Raw GA4 event stream — one row per event per user per session"
+
+  - name: ga4_brand_b
+    description: "Native GA4 BigQuery export for Brand B"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: analytics_brand_b
+    loaded_at_field: event_timestamp
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 36, period: hour }
+    tables:
+      - name: events
+        identifier: "events_*"
+
+  - name: ga4_brand_c
+    description: "Native GA4 BigQuery export for Brand C"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: analytics_brand_c
+    loaded_at_field: event_timestamp
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 36, period: hour }
+    tables:
+      - name: events
+        identifier: "events_*"
+
+  - name: ga4_brand_d
+    description: "Native GA4 BigQuery export for Brand D"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: analytics_brand_d
+    loaded_at_field: event_timestamp
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 36, period: hour }
+    tables:
+      - name: events
+        identifier: "events_*"
+
+models:
+  - name: stg_ga4__sessions
+    description: >
+      Session-level data extracted and unnested from GA4 raw event exports.
+      One row per session per brand. Unnests event_params and traffic_source
+      structs. Filters to session_start events only to avoid row duplication.
+      UTM parameters are normalized via the normalize_utm macro.
+    columns:
+      - name: session_key
+        description: "Surrogate key: hash of brand_key + user_pseudo_id + session_id"
+        tests:
+          - not_null
+          - unique
+      - name: session_date
+        description: "Date of the session (parsed from GA4 event_date string YYYYMMDD)"
+        tests:
+          - not_null
+      - name: brand_key
+        description: "Brand identifier, lowercase slug (e.g. brand_a)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['brand_a', 'brand_b', 'brand_c', 'brand_d']
+      - name: session_id
+        description: "GA4 session ID extracted from event_params"
+        tests:
+          - not_null
+      - name: user_pseudo_id
+        description: "GA4 anonymous user identifier"
+        tests:
+          - not_null
+      - name: channel_group
+        description: "Normalized marketing channel derived from UTM source/medium"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['meta', 'google', 'organic_search', 'email', 'direct', 'other']
+      - name: device_category
+        description: "Device type: desktop, mobile, or tablet"
+      - name: country
+        description: "User country from GA4 geo enrichment"
+      - name: city
+        description: "User city from GA4 geo enrichment"
+
+  - name: stg_ga4__page_views
+    description: >
+      Page-view level events from GA4. One row per page_view event.
+      Used to compute content engagement metrics in the editorial mart.
+    columns:
+      - name: page_view_key
+        description: "Surrogate key: hash of brand_key + user_pseudo_id + event_timestamp"
+        tests:
+          - not_null
+          - unique
+      - name: session_date
+        tests:
+          - not_null
+      - name: brand_key
+        tests:
+          - not_null
+      - name: page_location
+        description: "Full URL of the viewed page"
+      - name: page_title
+        description: "HTML title of the viewed page"

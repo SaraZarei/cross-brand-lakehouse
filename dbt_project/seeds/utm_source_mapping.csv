@@ -1,0 +1,17 @@
+raw_source,normalized_channel,is_paid,channel_label
+facebook,meta,true,Meta Ads
+fb,meta,true,Meta Ads
+instagram,meta,true,Meta Ads
+ig,meta,true,Meta Ads
+meta,meta,true,Meta Ads
+google,google,true,Google Ads
+googleads,google,true,Google Ads
+google_ads,google,true,Google Ads
+(direct),direct,false,Direct
+direct,direct,false,Direct
+newsletter,email,false,Email
+mailchimp,email,false,Email
+sendinblue,email,false,Email
+organic,organic_search,false,Organic Search
+seo,organic_search,false,Organic Search
+other,other,false,Other

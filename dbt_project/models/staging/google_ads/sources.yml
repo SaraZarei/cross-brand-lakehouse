@@ -1,0 +1,43 @@
+version: 2
+
+sources:
+  - name: raw_google_ads
+    description: "Google Ads API performance data loaded from GCS into BigQuery"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: raw
+    loaded_at_field: campaign_date
+    freshness:
+      warn_after: { count: 26, period: hour }
+      error_after: { count: 38, period: hour }
+    tables:
+      - name: campaigns
+        description: >
+          Campaign-level Google Ads performance. Partitioned by campaign_date.
+          Cost stored in micros (1/1,000,000 USD) as per Google Ads API spec.
+
+models:
+  - name: stg_google_ads__campaigns
+    description: >
+      Cleaned Google Ads campaign-level performance.
+      Cost converted from micros to USD (divided by 1,000,000).
+      One row per (date, brand, campaign).
+    columns:
+      - name: google_campaign_key
+        description: "Surrogate key: hash of campaign_date + brand_key + campaign_id"
+        tests:
+          - not_null
+          - unique
+      - name: spend_date
+        tests:
+          - not_null
+      - name: brand_key
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['brand_a', 'brand_b', 'brand_c', 'brand_d']
+      - name: spend_usd
+        description: >
+          Ad spend in USD. Converted from micros: cost_micros / 1,000,000.
+          This conversion is applied HERE in staging — never downstream.
+        tests:
+          - not_null

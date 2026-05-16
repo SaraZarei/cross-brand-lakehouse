@@ -1,0 +1,80 @@
+name: dbt CI — Test & Lint on Pull Request
+
+on:
+  pull_request:
+    paths:
+      - 'dbt_project/**'
+      - '.github/workflows/dbt_ci.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'dbt_project/**'
+
+jobs:
+  dbt-ci:
+    name: dbt compile, lint, and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/gcp-key.json
+      DBT_PROFILES_DIR: ./dbt_project
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: pip install dbt-bigquery==1.7.4 dbt-core==1.7.4
+
+      - name: Write GCP service account key
+        run: echo '${{ secrets.GCP_SA_KEY_JSON }}' > /tmp/gcp-key.json
+
+      - name: dbt deps (install packages)
+        working-directory: dbt_project
+        run: dbt deps
+
+      - name: dbt compile (syntax check — no BigQuery queries)
+        working-directory: dbt_project
+        run: |
+          dbt compile \
+            --profiles-dir . \
+            --target dev \
+            --vars '{"execution_date": "2024-01-15"}'
+
+      - name: dbt test — schema tests only (staging layer)
+        working-directory: dbt_project
+        run: |
+          dbt test \
+            --profiles-dir . \
+            --target dev \
+            --select staging \
+            --vars '{"execution_date": "2024-01-15"}'
+        continue-on-error: false
+
+      - name: Upload dbt logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-logs
+          path: dbt_project/logs/
+
+  python-lint:
+    name: Python linting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff
+      - name: Lint with ruff
+        run: ruff check ingestion/ --select E,F,W --ignore E501

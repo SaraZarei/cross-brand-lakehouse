@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: fact_daily_kpis
+    description: >
+      Daily grain fact table: cross-brand marketing and content KPIs.
+      One row per (kpi_date, brand_key, channel_group).
+      Zero-filled via spine — every date × brand × channel combination
+      always has a row, even if no activity occurred.
+      Refreshed daily by Airflow. Incremental with 3-day lookback.
+    meta:
+      owner: data-team
+      sla: "06:30 UTC daily"
+      refresh: incremental (daily, 3-day lookback)
+    columns:
+      - name: kpi_date
+        description: "The calendar date for this row"
+        tests:
+          - not_null
+      - name: brand_key
+        description: "Brand identifier slug (e.g. brand_a)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['brand_a', 'brand_b', 'brand_c', 'brand_d']
+      - name: channel_group
+        description: >
+          Normalized marketing channel.
+          meta = Meta Ads (Facebook + Instagram).
+          google = Google Ads.
+          organic_search = unpaid search traffic.
+          direct = no referrer.
+          email = email campaigns.
+          other = unclassified.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['meta', 'google', 'organic_search', 'email', 'direct', 'other']
+      - name: sessions
+        description: "GA4 sessions. Zero (not NULL) if no sessions occurred."
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: users
+        description: "Distinct GA4 user_pseudo_ids. Approximate — GA4 deduplication."
+        tests:
+          - not_null
+      - name: impressions
+        description: "Ad impressions. Zero for non-paid channels."
+        tests:
+          - not_null
+      - name: clicks
+        description: "Ad clicks. Zero for non-paid channels."
+        tests:
+          - not_null
+      - name: spend_usd
+        description: >
+          Total ad spend in USD. Zero for non-paid channels.
+          Meta: reported in USD natively.
+          Google: converted from micros in staging.
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: ctr
+        description: "Click-through rate: clicks / impressions. NULL when impressions = 0."
+      - name: cpc
+        description: "Cost per click: spend_usd / clicks. NULL when clicks = 0."
+      - name: cpm
+        description: "Cost per mille: (spend_usd / impressions) * 1000. NULL when impressions = 0."
+      - name: roas
+        description: "Return on ad spend: conversions_value / spend_usd. NULL when spend = 0."
+      - name: dbt_updated_at
+        description: "Timestamp when this row was last written by dbt"
+        tests:
+          - not_null
+
+    tests:
+      - unique:
+          column_name: "CONCAT(CAST(kpi_date AS STRING), brand_key, channel_group)"
+
+  - name: dim_brand
+    description: "Brand dimension table — one row per brand"
+    columns:
+      - name: brand_key
+        tests:
+          - not_null
+          - unique
+      - name: brand_name
+        tests:
+          - not_null
+      - name: brand_id
+        tests:
+          - not_null
+          - unique
+
+  - name: dim_channel
+    description: "Channel dimension — one row per channel_group"
+    columns:
+      - name: channel_group
+        tests:
+          - not_null
+          - unique
+      - name: channel_label
+        tests:
+          - not_null
+      - name: is_paid
+        description: "TRUE for meta and google channels"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  - name: dim_date
+    description: "Date dimension spanning project start to +2 years"
+    columns:
+      - name: date_day
+        tests:
+          - not_null
+          - unique
+      - name: year
+        tests:
+          - not_null
+      - name: month
+        tests:
+          - not_null
+      - name: day_of_week
+        tests:
+          - not_null
+      - name: is_weekend
+        tests:
+          - not_null

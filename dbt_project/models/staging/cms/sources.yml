@@ -1,0 +1,93 @@
+version: 2
+
+sources:
+  - name: raw_cms
+    description: "CMS PostgreSQL RDS data extracted to Parquet and loaded into BigQuery"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: raw
+    tables:
+      - name: articles
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: { count: 25, period: hour }
+          error_after: { count: 36, period: hour }
+        description: "Article metadata: title, author, category, status, publication date"
+
+      - name: authors
+        description: "Author reference table"
+
+      - name: categories
+        description: "Article category reference table"
+
+      - name: article_views
+        loaded_at_field: view_date
+        freshness:
+          warn_after: { count: 25, period: hour }
+          error_after: { count: 36, period: hour }
+        description: "Daily aggregated view counts per article"
+
+models:
+  - name: stg_cms__articles
+    description: >
+      Cleaned CMS article metadata. One row per article.
+      Status is normalised to: draft, published, archived, unpublished.
+      URL slug is cleaned and lowercased for joining to GA4 page URLs.
+    columns:
+      - name: article_key
+        description: "Surrogate key: hash of brand_key + article_id"
+        tests:
+          - not_null
+          - unique
+      - name: article_id
+        tests:
+          - not_null
+          - unique
+      - name: brand_key
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['brand_a', 'brand_b', 'brand_c', 'brand_d']
+      - name: article_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['draft', 'published', 'archived', 'unpublished']
+      - name: published_at
+        description: "UTC timestamp of first publication"
+
+  - name: stg_cms__authors
+    description: "Cleaned author reference data from CMS"
+    columns:
+      - name: author_key
+        tests:
+          - not_null
+          - unique
+      - name: author_id
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_cms__categories
+    description: "Article category reference data"
+    columns:
+      - name: category_key
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_cms__article_views
+    description: >
+      Daily article view counts from CMS analytics.
+      One row per (view_date, article_id, brand_key).
+    columns:
+      - name: article_view_key
+        tests:
+          - not_null
+          - unique
+      - name: view_date
+        tests:
+          - not_null
+      - name: page_views
+        description: "Raw page view count from CMS internal analytics"
+        tests:
+          - not_null

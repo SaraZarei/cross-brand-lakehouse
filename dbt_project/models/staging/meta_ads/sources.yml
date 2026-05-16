@@ -1,0 +1,64 @@
+version: 2
+
+sources:
+  - name: raw_meta_ads
+    description: "Meta Ads API data loaded from S3 via GCS into BigQuery raw tables"
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: raw
+    loaded_at_field: date_start
+    freshness:
+      warn_after: { count: 26, period: hour }
+      error_after: { count: 38, period: hour }
+    tables:
+      - name: campaigns
+        description: >
+          Ad-level Meta Ads performance data. Partitioned by date_start.
+          Loaded daily by Airflow via Lambda extraction + GCS transfer.
+
+models:
+  - name: stg_meta_ads__ads
+    description: >
+      Cleaned Meta Ads performance data at ad level.
+      One row per (date, brand, campaign, ad_set, ad).
+      Spend is in USD as reported by Meta natively.
+    columns:
+      - name: meta_ad_key
+        description: "Surrogate key: hash of spend_date + brand_key + ad_id"
+        tests:
+          - not_null
+          - unique
+      - name: spend_date
+        description: "Date of spend (date_start from Meta API)"
+        tests:
+          - not_null
+      - name: brand_key
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['brand_a', 'brand_b', 'brand_c', 'brand_d']
+      - name: spend_usd
+        description: "Ad spend in USD. Never negative."
+        tests:
+          - not_null
+      - name: impressions
+        tests:
+          - not_null
+      - name: clicks
+        tests:
+          - not_null
+
+  - name: stg_meta_ads__campaigns
+    description: >
+      Campaign-level rollup of Meta Ads performance.
+      Aggregated from ad-level data for campaign-level reporting.
+    columns:
+      - name: meta_campaign_key
+        tests:
+          - not_null
+          - unique
+      - name: spend_date
+        tests:
+          - not_null
+      - name: brand_key
+        tests:
+          - not_null

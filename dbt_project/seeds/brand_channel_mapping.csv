@@ -1,0 +1,5 @@
+brand_id,brand_key,brand_name,brand_label,primary_market,brand_url
+1,brand_a,Brand A GmbH,Brand A,DE,https://brand-a.com
+2,brand_b,Brand B Ltd,Brand B,UK,https://brand-b.co.uk
+3,brand_c,Brand C SAS,Brand C,FR,https://brand-c.fr
+4,brand_d,Brand D BV,Brand D,NL,https://brand-d.nl

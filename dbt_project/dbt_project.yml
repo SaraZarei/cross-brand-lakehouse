@@ -1,0 +1,93 @@
+name: 'cross_brand_lakehouse'
+version: '1.0.0'
+config-version: 2
+
+profile: 'cross_brand_lakehouse'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  execution_date: "{{ run_started_at.strftime('%Y-%m-%d') }}"
+  lookback_days: 3
+  anomaly_threshold_spend: 0.40
+  anomaly_threshold_sessions: 0.50
+  brands:
+    - brand_a
+    - brand_b
+    - brand_c
+    - brand_d
+
+models:
+  cross_brand_lakehouse:
+
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ['staging']
+      +on_schema_change: 'fail'
+
+      ga4:
+        +tags: ['ga4', 'staging']
+
+      meta_ads:
+        +tags: ['meta_ads', 'staging']
+
+      google_ads:
+        +tags: ['google_ads', 'staging']
+
+      cms:
+        +tags: ['cms', 'staging']
+
+    intermediate:
+      +materialized: table
+      +schema: intermediate
+      +tags: ['intermediate']
+
+    marts:
+      +schema: marts
+      +tags: ['mart']
+
+      core:
+        +materialized: incremental
+        +tags: ['core', 'mart']
+        fact_daily_kpis:
+          +partition_by:
+            field: kpi_date
+            data_type: date
+          +cluster_by: ['brand_key', 'channel_group']
+
+      marketing:
+        +materialized: table
+        +tags: ['marketing', 'mart']
+
+      editorial:
+        +materialized: table
+        +tags: ['editorial', 'mart']
+
+seeds:
+  cross_brand_lakehouse:
+    +schema: seeds
+    brand_channel_mapping:
+      +column_types:
+        brand_key: string
+        channel_group: string
+        channel_label: string
+    utm_source_mapping:
+      +column_types:
+        raw_source: string
+        normalized_channel: string
+
+snapshots:
+  cross_brand_lakehouse:
+    +target_schema: snapshots
+    +tags: ['snapshot']
