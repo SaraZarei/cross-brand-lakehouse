@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: mart_campaign_performance
+    description: >
+      Campaign-level paid media performance mart.
+      One row per (spend_date, brand_key, platform, campaign_id).
+      Combines Meta Ads and Google Ads with derived efficiency metrics.
+    meta:
+      owner: data-team
+      sla: "07:00 UTC daily"
+    columns:
+      - name: spend_date
+        tests: [not_null]
+      - name: brand_key
+        tests: [not_null]
+      - name: channel_group
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['meta', 'google']
+      - name: campaign_id
+        tests: [not_null]
+      - name: spend_usd
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: impressions
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: roas
+        description: "Return on ad spend. NULL when spend_usd = 0."
+      - name: ctr
+        description: "Click-through rate. NULL when impressions = 0."
+      - name: cpc
+        description: "Cost per click. NULL when clicks = 0."
+
+  - name: mart_channel_performance
+    description: >
+      Daily channel-level performance rollup across all brands.
+      One row per (kpi_date, brand_key, channel_group).
+      Full-funnel: impression → session → conversion per channel.
+    meta:
+      owner: data-team
+      sla: "07:00 UTC daily"
+    columns:
+      - name: kpi_date
+        tests: [not_null]
+      - name: brand_key
+        tests: [not_null]
+      - name: channel_group
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['meta', 'google', 'organic_search', 'email', 'direct', 'other']
+      - name: is_paid
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+    tests:
+      - unique:
+          column_name: "CONCAT(CAST(kpi_date AS STRING), brand_key, channel_group)"

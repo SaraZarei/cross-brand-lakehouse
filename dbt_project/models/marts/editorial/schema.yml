@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: mart_content_performance
+    description: >
+      Article-level content performance mart for editorial reporting.
+      One row per (view_date, brand_key, article_id).
+      Only published articles with matched GA4 page views are included.
+    meta:
+      owner: data-team
+      sla: "07:00 UTC daily"
+    columns:
+      - name: view_date
+        tests: [not_null]
+      - name: brand_key
+        tests: [not_null]
+      - name: article_id
+        tests: [not_null]
+      - name: article_title
+        tests: [not_null]
+      - name: page_views
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: engagement_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['high', 'medium', 'low']
+    tests:
+      - unique:
+          column_name: "CONCAT(CAST(view_date AS STRING), brand_key, article_id)"
+
+  - name: mart_editorial_kpis
+    description: >
+      Brand-level editorial KPI rollup — daily grain.
+      One row per (view_date, brand_key).
+      Aggregates article-level content into brand-level editorial metrics.
+    meta:
+      owner: data-team
+      sla: "07:00 UTC daily"
+    columns:
+      - name: view_date
+        tests: [not_null]
+      - name: brand_key
+        tests: [not_null]
+      - name: total_page_views
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: articles_with_views
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+    tests:
+      - unique:
+          column_name: "CONCAT(CAST(view_date AS STRING), brand_key)"
